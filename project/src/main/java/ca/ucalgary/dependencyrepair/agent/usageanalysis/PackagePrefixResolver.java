@@ -20,9 +20,9 @@ public final class PackagePrefixResolver {
 
     private static final double DOMINANT_SHARE = 0.6;
 
-    /** Packages that contain classes of the JAR, e.g. [com.google.gson, com.google.gson.stream]. */
+    /** One entry per class file: the package it is in (duplicates kept, they are the weights), e.g. [com.google.gson, com.google.gson, ...]. */
     public static List<String> packagesInJar(Path jar) throws IOException {
-        Map<String, Integer> counts = new LinkedHashMap<>();
+        List<String> out = new ArrayList<>();
         try (ZipFile zf = new ZipFile(jar.toFile())) {
             Enumeration<? extends ZipEntry> en = zf.entries();
             while (en.hasMoreElements()) {
@@ -30,49 +30,60 @@ public final class PackagePrefixResolver {
                 if (!n.endsWith(".class") || n.startsWith("META-INF/") || n.equals("module-info.class")) continue;
                 int slash = n.lastIndexOf('/');
                 if (slash < 0) continue;
-                counts.merge(n.substring(0, slash).replace('/', '.'), 1, Integer::sum);
+                out.add(n.substring(0, slash).replace('/', '.'));
             }
         }
-        return new ArrayList<>(counts.keySet());
+        return out;
     }
 
     /**
-     * Picks the prefix(es) used to find client imports: the longest common package prefix when the JAR has a
-     * single root; otherwise the dominant buckets (grouped by the first groupId-depth segments). Falls back to the
-     * groupId when nothing can be derived.
+     * Same algorithm as SAFE's resolve_package_prefix.py. Classes are bucketed by the first N package segments
+     * (N = number of groupId segments). If the biggest bucket holds at least 60% of the classes, its longest common
+     * package prefix is the answer; otherwise every bucket contributes its common prefix (biggest first).
+     * Falls back to the groupId when the JAR has no classes. Entries that are sub-packages of another entry are dropped
+     * because a prefix match already covers them.
      */
     public static List<String> resolve(List<String> packages, String groupId) {
         if (packages.isEmpty()) return List.of(groupId);
-        List<String[]> parts = new ArrayList<>();
-        for (String p : packages) parts.add(p.split("\\."));
+        List<String[]> tuples = new ArrayList<>();
+        for (String p : packages) tuples.add(p.split("\\."));
+        int n = Math.max(groupId.split("\\.").length, 1);
 
-        String[] common = parts.get(0);
-        for (String[] p : parts) {
+        Map<String, Integer> counts = new LinkedHashMap<>();
+        Map<String, List<String[]>> members = new LinkedHashMap<>();
+        for (String[] p : tuples) {
+            String bucket = String.join(".", Arrays.copyOf(p, Math.min(n, p.length)));
+            counts.merge(bucket, 1, Integer::sum);
+            members.computeIfAbsent(bucket, k -> new ArrayList<>()).add(p);
+        }
+        List<Map.Entry<String, Integer>> ranked = new ArrayList<>(counts.entrySet());
+        ranked.sort((x, y) -> Integer.compare(y.getValue(), x.getValue())); // stable: ties keep first-seen order
+        double total = tuples.size();
+        if (ranked.get(0).getValue() / total >= DOMINANT_SHARE) {
+            return List.of(commonPrefix(members.get(ranked.get(0).getKey()), ranked.get(0).getKey()));
+        }
+        List<String> all = new ArrayList<>();
+        for (Map.Entry<String, Integer> e : ranked) {
+            String pkg = commonPrefix(members.get(e.getKey()), e.getKey());
+            if (!all.contains(pkg)) all.add(pkg);
+        }
+        List<String> result = new ArrayList<>();
+        for (String p : all) {
+            boolean covered = false;
+            for (String q : all) if (!q.equals(p) && p.startsWith(q + ".")) covered = true;
+            if (!covered) result.add(p);
+        }
+        return result.isEmpty() ? List.of(groupId) : result;
+    }
+
+    private static String commonPrefix(List<String[]> tuples, String bucket) {
+        String[] common = tuples.get(0);
+        for (String[] p : tuples) {
             int i = 0;
             while (i < common.length && i < p.length && common[i].equals(p[i])) i++;
             common = Arrays.copyOf(common, i);
             if (common.length == 0) break;
         }
-        if (common.length >= 2) return List.of(String.join(".", common));
-
-        int depth = Math.max(2, groupId.split("\\.").length);
-        Map<String, Integer> buckets = new LinkedHashMap<>();
-        for (String[] p : parts) {
-            int d = Math.min(depth, p.length);
-            buckets.merge(String.join(".", Arrays.copyOf(p, d)), 1, Integer::sum);
-        }
-        int total = parts.size();
-        List<String> chosen = new ArrayList<>();
-        String best = null;
-        int bestCount = -1;
-        for (Map.Entry<String, Integer> e : buckets.entrySet()) {
-            if (e.getValue() > bestCount) {
-                best = e.getKey();
-                bestCount = e.getValue();
-            }
-            if (e.getValue() >= total * 0.1) chosen.add(e.getKey());
-        }
-        if (best != null && bestCount >= total * DOMINANT_SHARE) return List.of(best);
-        return chosen.isEmpty() ? List.of(groupId) : chosen;
+        return common.length == 0 ? bucket : String.join(".", common);
     }
 }

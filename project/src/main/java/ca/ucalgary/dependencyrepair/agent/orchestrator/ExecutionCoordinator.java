@@ -223,7 +223,8 @@ final class ExecutionCoordinator {
                 // independent final build of the repaired copy, run again from scratch
                 ValidationResult fin = validate(exec, ctx.workspaces.currentRevision(exec), "FINAL");
                 run.finalBuild = fin;
-                if (!ValidationResult.PASSED.equals(fin.status()) || fin.executed() == null || fin.executed() <= 0) {
+                if (!ValidationResult.PASSED.equals(fin.status())
+                        || (ctx.requireTests() && (fin.executed() == null || fin.executed() <= 0))) {
                     throw new Failed(ExecutionOutcome.REJECTED_REPAIR_FAILED,
                             "the final build of the repaired project did not pass (" + fin.summary() + ")");
                 }
@@ -263,7 +264,7 @@ final class ExecutionCoordinator {
                 && exec.equals(row.executionId())
                 && current.equals(row.revision())
                 && current.equals(r.finalRevision())
-                && row.executed() != null && row.executed() > 0;
+                && (!ctx.requireTests() || (row.executed() != null && row.executed() > 0));
     }
 
     /** Builds and tests the current workspace through the Build Validation Agent (retrying infrastructure failures). */

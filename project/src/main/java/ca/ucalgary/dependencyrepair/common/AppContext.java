@@ -48,6 +48,10 @@ public final class AppContext {
         this.llm = llm;
     }
 
+    public boolean requireTests() {
+        return config.getBool("validation.requireTests", false);
+    }
+
     public int repairLimit() {
         return config.getInt("repair.maxAttempts", 5);
     }

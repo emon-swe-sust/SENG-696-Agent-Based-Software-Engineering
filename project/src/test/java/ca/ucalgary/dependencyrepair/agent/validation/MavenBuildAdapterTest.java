@@ -52,6 +52,12 @@ class MavenBuildAdapterTest {
     }
 
     @Test
+    void buildOnlyModePassesWithoutTests() {
+        assertEquals(ValidationResult.PASSED, MavenBuildAdapter.classify(report(true, false, 0, "Tests are skipped.", 0, 0, 0, 0, List.of()), false));
+        assertEquals(ValidationResult.BUILD_FAILED, MavenBuildAdapter.classify(report(true, false, 1, "some plugin failed", 0, 0, 0, 0, List.of()), false));
+    }
+
+    @Test
     void zeroExitCodeAloneIsNotSufficient() {
         assertEquals(ValidationResult.PASSED, MavenBuildAdapter.classify(report(true, false, 0, "BUILD SUCCESS", 5, 0, 0, 1, List.of())));
         assertEquals(ValidationResult.INSUFFICIENT, MavenBuildAdapter.classify(report(true, false, 0, "BUILD SUCCESS", 0, 0, 0, 0, List.of())));

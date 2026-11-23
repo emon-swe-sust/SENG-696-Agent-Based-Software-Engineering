@@ -50,7 +50,7 @@ public class BuildValidationAgent extends BaseAgent {
             Path dir = ctx.workspaces.directory(exec);
             BuildTool.Report r = ctx.buildTool.build(dir);
             String validationId = Fs.newId("val");
-            String status = MavenBuildAdapter.classify(r);
+            String status = MavenBuildAdapter.classify(r, ctx.requireTests());
 
             Path log = ctx.workspaces.executionDir(exec).resolve("logs").resolve(validationId + ".log");
             Fs.writeString(log, "$ " + r.command() + "\n# revision " + revision + " kind " + kind + "\n\n" + r.output());

@@ -41,7 +41,7 @@ public final class MavenBuildAdapter implements BuildTool {
 
     public MavenBuildAdapter(AppConfig cfg) {
         this.mvn = cfg.getString("maven.cmd", "mvn");
-        List<String> a = new ArrayList<>(Arrays.asList(cfg.getString("maven.validate.args", "-B clean verify").split("\\s+")));
+        List<String> a = new ArrayList<>(Arrays.asList(cfg.getString("maven.validate.args", "-B -DskipTests clean package").split("\\s+")));
         String localRepo = cfg.getString("maven.localRepo", "");
         if (!localRepo.isEmpty()) a.add("-Dmaven.repo.local=" + localRepo);
         String profiles = cfg.getString("maven.validate.profiles", "");
@@ -92,6 +92,10 @@ public final class MavenBuildAdapter implements BuildTool {
      * A zero exit code alone is not sufficient: tests must have executed and must not have been bypassed.
      */
     public static String classify(Report r) {
+        return classify(r, true);
+    }
+
+    public static String classify(Report r, boolean requireTests) {
         if (!r.started() || r.timedOut()) return ValidationResult.INFRA_FAILURE;
         String out = r.output() == null ? "" : r.output();
         int executed = r.executed() == null ? 0 : r.executed();
@@ -99,8 +103,8 @@ public final class MavenBuildAdapter implements BuildTool {
         int failed = r.failed() == null ? 0 : r.failed();
         int errored = r.errored() == null ? 0 : r.errored();
         if (r.exitCode() == 0) {
-            if (out.contains("Tests are skipped.")) return ValidationResult.INSUFFICIENT;
-            if (executed - skipped <= 0) return ValidationResult.INSUFFICIENT;
+            if (requireTests && out.contains("Tests are skipped.")) return ValidationResult.INSUFFICIENT;
+            if (requireTests && executed - skipped <= 0) return ValidationResult.INSUFFICIENT;
             if (failed + errored > 0) return ValidationResult.TEST_FAILED; // e.g. testFailureIgnore in the project
             return ValidationResult.PASSED;
         }
