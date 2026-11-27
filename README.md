@@ -190,6 +190,8 @@ Shared code: `common/` (`BaseAgent`, `AppContext`, `Reply`, `LlmClient`/`HttpLlm
 `ToolException`), `messages/` (ACL payloads), `util/`, and `bootstrap/` (`Main`, `AppConfig`, `MasLauncher`, which starts JADE).
 Revapi, PMD, Maven and the LLM are tool adapters, not agents.
 
+![JADE multi-agent collaboration: six agents register with the Directory Facilitator and exchange FIPA ACL REQUEST/AGREE/INFORM messages through the Orchestrator to predict, validate and repair a dependency update](docs/diagrams/jade-agent-collaboration.svg)
+
 ### 7.1 How the agents talk to each other
 
 All agent-to-agent traffic uses the FIPA request protocol over JADE ACL messages:
