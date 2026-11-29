@@ -1,6 +1,7 @@
 package ca.ucalgary.dependencyrepair.common;
 
 import ca.ucalgary.dependencyrepair.messages.Envelope;
+import ca.ucalgary.dependencyrepair.messages.Ops;
 import ca.ucalgary.dependencyrepair.util.Fs;
 import ca.ucalgary.dependencyrepair.util.Json;
 
@@ -228,6 +229,8 @@ public abstract class BaseAgent extends Agent {
 
         Object[] recorded = replies.get(key);
         if (recorded != null) { // duplicate of a finished request: return the recorded result, do not redo the work
+            logReply(sender.getLocalName(), (Integer) recorded[0], request.operation(), request.executionId(),
+                    "duplicate request, replaying recorded reply");
             sendRaw((Integer) recorded[0], sender, (Envelope) recorded[1], conv, request.requestId());
             return;
         }
@@ -258,6 +261,8 @@ public abstract class BaseAgent extends Agent {
                             Json.map("code", "INTERNAL_ERROR", "message", e.getClass().getSimpleName() + ": " + e.getMessage()));
                 }
                 replies.put(key, new Object[]{perf, result});
+                logReply(sender.getLocalName(), perf, request.operation(), request.executionId(),
+                        perf == ACLMessage.INFORM ? "done" : Json.str(result.payload(), "message", ""));
                 sendRaw(perf, sender, result, conv, request.requestId());
             } finally {
                 inFlight.remove(key);
@@ -265,7 +270,29 @@ public abstract class BaseAgent extends Agent {
         });
     }
 
-    // ------------------------------------------------------------------ sending
+    // ------------------------------------------------------------------ inter-agent communication log
+    //
+    // Every REQUEST a worker thread sends via call() logs one line (logSent), and the matching INFORM/REFUSE/FAILURE
+    // a Dispatcher sends back in onRequest() logs the other (logReply). Both go through BaseAgent, the single choke
+    // point for the whole conversation between the six agents, so these two methods are enough to reconstruct who
+    // called whom, for what FIPA operation ("purpose"), and how each call was settled — without instrumenting each
+    // agent subclass separately.
+
+    /** Caller side: about to send a REQUEST, or resend it after a timeout. */
+    private void logSent(String toAgent, String operation, String executionId, boolean retry) {
+        String exe = executionId == null ? "" : " [" + executionId + "]";
+        String what = retry ? "retrying, no reply yet" : Ops.purpose(operation);
+        System.out.println("[COMM]" + exe + " " + getLocalName() + " -> " + toAgent + " : REQUEST " + operation
+                + " — " + what);
+    }
+
+    /** Receiver side: the final INFORM/REFUSE/FAILURE (or a replayed duplicate) going back to the caller. */
+    private void logReply(String toAgent, int performative, String operation, String executionId, String note) {
+        String exe = executionId == null ? "" : " [" + executionId + "]";
+        System.out.println("[COMM]" + exe + " " + getLocalName() + " -> " + toAgent + " : "
+                + ACLMessage.getPerformative(performative) + " " + operation
+                + (note == null || note.isBlank() ? "" : " — " + note));
+    }
 
     private void sendRaw(int performative, AID to, Envelope env, String conversationId, String inReplyTo) {
         ACLMessage msg = new ACLMessage(performative);
@@ -305,6 +332,7 @@ public abstract class BaseAgent extends Agent {
                 msg.setReplyWith(requestId);
                 msg.setContent(env.toJson());
                 send(msg);
+                logSent(to.getLocalName(), operation, executionId, attempt > 0);
                 try {
                     ACLMessage reply = future.get(timeoutSeconds, TimeUnit.SECONDS);
                     Envelope renv = Envelope.fromJson(reply.getContent());
