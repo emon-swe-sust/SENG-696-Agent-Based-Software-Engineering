@@ -15,14 +15,10 @@ export JAVA_HOME=$(/usr/libexec/java_home -v 21)   # macOS; JDK 21 is needed for
 mvn clean package -DskipTests              # build the jar (run the tests by leaving out -DskipTests)
 
 # 1. only predict (fast, changes nothing)
-java -jar target/dependency-update-mas-1.0.0-all.jar \
-  --project demo/breaking-reactor-gke \
-  --dependency io.projectreactor:reactor-core --from 3.4.3 --to 3.7.9 --mode prediction-only
+java -jar target/dependency-update-mas-1.0.0-all.jar --project sample-project/breaking-reactor-gke --dependency io.projectreactor:reactor-core --from 3.4.3 --to 3.7.9 --mode prediction-only
 
-# 2. predict, build, and repair if needed
-java -jar target/dependency-update-mas-1.0.0-all.jar \
-  --project demo/breaking-reactor-gke \
-  --dependency io.projectreactor:reactor-core --from 3.4.3 --to 3.7.9 --mode update-and-repair
+# 2. predict, build, and repair if neede
+java -jar target/dependency-update-mas-1.0.0-all.jar --project sample-project/breaking-reactor-gke --dependency io.projectreactor:reactor-core --from 3.4.3 --to 3.7.9 --mode update-and-repair
 ```
 
 Then read the JSON on the console, the report in `report/`, and (if accepted) the repaired copy in `executions/<id>/accepted/`.
@@ -97,21 +93,18 @@ This produces `target/dependency-update-mas-1.0.0-all.jar`. Rebuild after every 
 ## 4. Run
 
 ```
-java -jar target/dependency-update-mas-1.0.0-all.jar \
-  --project <path to a Maven project> \
-  --dependency <groupId:artifactId> --from <current version> --to <target version> \
-  [--mode update-and-repair | prediction-only] [--max-attempts 5] [--config my.properties]
+java -jar target/dependency-update-mas-1.0.0-all.jar --project <path to a Maven project> --dependency <groupId:artifactId> --from <current version> --to <target version> [--mode update-and-repair | prediction-only] [--max-attempts 5] [--config my.properties]
 ```
 
 
-| Option                           | Meaning                                                                                                                                           |
-| -------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `--project`                      | Maven project folder (needs a `pom.xml` that declares the dependency at `--from`, directly or through a property, and a build that works with `mvn -DskipTests clean package`)    |
-| `--dependency`, `--from`, `--to` | The update to evaluate                                                                                                                            |
-| `--mode prediction-only`         | Only predict. No build, nothing is changed. Fast.                                                                                                 |
-| `--mode update-and-repair`       | Default. Predict, build the original, apply the update in a copy, then build it (safe) or repair it (breaking), with a final build of any repair. |
-| `--max-attempts`                 | Repair attempts (default 5)                                                                                                                       |
-| `--config`                       | A properties file that overrides `application.properties`                                                                                         |
+| Option                           | Meaning                                                                                                                                                                        |
+| -------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `--project`                      | Maven project folder (needs a `pom.xml` that declares the dependency at `--from`, directly or through a property, and a build that works with `mvn -DskipTests clean package`) |
+| `--dependency`, `--from`, `--to` | The update to evaluate                                                                                                                                                         |
+| `--mode prediction-only`         | Only predict. No build, nothing is changed. Fast.                                                                                                                              |
+| `--mode update-and-repair`       | Default. Predict, build the original, apply the update in a copy, then build it (safe) or repair it (breaking), with a final build of any repair.                              |
+| `--max-attempts`                 | Repair attempts (default 5)                                                                                                                                                    |
+| `--config`                       | A properties file that overrides `application.properties`                                                                                                                      |
 
 
 
@@ -120,17 +113,13 @@ java -jar target/dependency-update-mas-1.0.0-all.jar \
 
 ```
 # safe update: expect prediction "safe" and ACCEPTED_NO_REPAIR_NEEDED
-java -jar target/dependency-update-mas-1.0.0-all.jar \
-  --project demo/safe-elf4j-guava \
-  --dependency com.google.guava:guava --from 33.4.8-jre --to 33.5.0-jre --mode update-and-repair
+java -jar target/dependency-update-mas-1.0.0-all.jar --project sample-project/safe-elf4j-guava --dependency com.google.guava:guava --from 33.4.8-jre --to 33.5.0-jre --mode update-and-repair
 
 # breaking update: expect prediction "breaking"; the repair agent then fixes `Schedulers.elastic()` (removed in newer reactor-core)
-java -jar target/dependency-update-mas-1.0.0-all.jar \
-  --project demo/breaking-reactor-gke \
-  --dependency io.projectreactor:reactor-core --from 3.4.3 --to 3.7.9 --mode update-and-repair
+java -jar target/dependency-update-mas-1.0.0-all.jar --project sample-project/breaking-reactor-gke --dependency io.projectreactor:reactor-core --from 3.4.3 --to 3.7.9 --mode update-and-repair
 ```
 
-Add `--mode prediction-only` for a quick first try. See `demo/README.md` for details.
+Add `--mode prediction-only` for a quick first try. See `sample-project/README.md` for details.
 
 ## 5. What you get
 
@@ -142,15 +131,15 @@ changes, usage analysis, baseline build, repair attempts, the final build and th
 - **Logs and patches:** `executions/<id>/logs/` (build logs) and the applied patches under the execution folder.
 
 
-| Outcome                                                                            | Meaning                                                                                                       |
-| ---------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------- |
-| `PREDICTION_COMPLETE`                                                              | Prediction-only run finished                                                                                  |
-| `ACCEPTED_NO_REPAIR_NEEDED`                                                        | The updated project builds unchanged                                                     |
-| `ACCEPTED_REPAIRED`                                                                | Patches were applied and the project builds (checked again by an independent final build)                                              |
-| `REJECTED_REPAIR_EXHAUSTED` / `REJECTED_REPAIR_FAILED`                             | No validated repair within the attempts                                                                       |
+| Outcome                                                                            | Meaning                                                                                              |
+| ---------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------- |
+| `PREDICTION_COMPLETE`                                                              | Prediction-only run finished                                                                         |
+| `ACCEPTED_NO_REPAIR_NEEDED`                                                        | The updated project builds unchanged                                                                 |
+| `ACCEPTED_REPAIRED`                                                                | Patches were applied and the project builds (checked again by an independent final build)            |
+| `REJECTED_REPAIR_EXHAUSTED` / `REJECTED_REPAIR_FAILED`                             | No validated repair within the attempts                                                              |
 | `BASELINE_FAILED`                                                                  | The project already fails its build with the **original** dependency, so the update cannot be judged |
-| `INSUFFICIENT_VALIDATION`                                                          | Only in strict mode (`validation.requireTests=true`): no tests were executed                                         |
-| `ANALYSIS_FAILED`, `PREDICTION_FAILED`, `INFRASTRUCTURE_FAILED`, `INVALID_REQUEST` | The named step failed or the request was invalid; see the message                                             |
+| `INSUFFICIENT_VALIDATION`                                                          | Only in strict mode (`validation.requireTests=true`): no tests were executed                         |
+| `ANALYSIS_FAILED`, `PREDICTION_FAILED`, `INFRASTRUCTURE_FAILED`, `INVALID_REQUEST` | The named step failed or the request was invalid; see the message                                    |
 
 
 
@@ -158,13 +147,13 @@ changes, usage analysis, baseline build, repair attempts, the final build and th
 ## 6. Troubleshooting
 
 
-| Symptom                                  | Fix                                                                                                                                   |
-| ---------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------- |
-| `no API key for provider 'openrouter'`   | Set `OPENROUTER_API_KEY` in the environment or in `.env`, and run from the folder that contains `.env`.                               |
+| Symptom                                  | Fix                                                                                                                                    |
+| ---------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------- |
+| `no API key for provider 'openrouter'`   | Set `OPENROUTER_API_KEY` in the environment or in `.env`, and run from the folder that contains `.env`.                                |
 | `BASELINE_FAILED`                        | The project's own build fails before any update (often a JDK mismatch). Check `executions/<id>/logs/`, or pick another project or JDK. |
-| `ARTIFACT_UNAVAILABLE` / download errors | Needs access to `repo1.maven.org`. Check your network or proxy.                                                                       |
-| PMD not found                            | Install PMD 7, or set `pmd.mode=builtin`.                                                                                             |
-| `mvn clean package` cannot resolve JADE  | It must come from Maven Central; check network or proxy access to `repo1.maven.org`.                                                  |
+| `ARTIFACT_UNAVAILABLE` / download errors | Needs access to `repo1.maven.org`. Check your network or proxy.                                                                        |
+| PMD not found                            | Install PMD 7, or set `pmd.mode=builtin`.                                                                                              |
+| `mvn clean package` cannot resolve JADE  | It must come from Maven Central; check network or proxy access to `repo1.maven.org`.                                                   |
 
 
 
@@ -176,14 +165,14 @@ and finds its peers through the DF when it needs them. Each agent has its own fo
 `src/main/java/ca/ucalgary/dependencyrepair/agent/` together with its tool adapters:
 
 
-| Folder           | Agent (DF service type)                                                      | What it does                                                         | Its tools                                                           |
-| ---------------- | ---------------------------------------------------------------------------- | -------------------------------------------------------------------- | ------------------------------------------------------------------- |
-| `orchestrator/`  | `OrchestratorAgent` (`orchestration`), `ExecutionCoordinator`, `RunReport`   | Owns the workflow, the working copy and the report. The only agent that reads or writes project files. | `WorkspaceManager`, `PomInspector`                                  |
-| `apianalysis/`   | `ApiAnalysisAgent` (`api-analysis`)                                          | Compares the old and new library jars (Revapi).                      | `ApiDiffTool`, `RevapiAdapter`                                      |
-| `usageanalysis/` | `ClientUsageAnalysisAgent` (`client-usage-analysis`)                         | Finds where the project uses the library (PMD).                      | `UsageTool`, `PmdAdapter`, `ImportScanner`, `PackagePrefixResolver` |
-| `prediction/`    | `BreakingChangePredictionAgent` (`breaking-change-prediction`)               | Asks the LLM: breaking or safe?                                      | `PredictionPrompts` (+ shared `LlmClient`)                          |
-| `repair/`        | `DependencyRepairAgent` (`dependency-repair`), `RepairEngine`                | Asks the LLM for code patches until the build passes.                | `RepairPrompts` (+ shared `LlmClient`)                              |
-| `validation/`    | `BuildValidationAgent` (`build-validation`)                                  | Runs Maven on the working copy and classifies the result.            | `BuildTool`, `MavenBuildAdapter`                                    |
+| Folder           | Agent (DF service type)                                                    | What it does                                                                                           | Its tools                                                           |
+| ---------------- | -------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------ | ------------------------------------------------------------------- |
+| `orchestrator/`  | `OrchestratorAgent` (`orchestration`), `ExecutionCoordinator`, `RunReport` | Owns the workflow, the working copy and the report. The only agent that reads or writes project files. | `WorkspaceManager`, `PomInspector`                                  |
+| `apianalysis/`   | `ApiAnalysisAgent` (`api-analysis`)                                        | Compares the old and new library jars (Revapi).                                                        | `ApiDiffTool`, `RevapiAdapter`                                      |
+| `usageanalysis/` | `ClientUsageAnalysisAgent` (`client-usage-analysis`)                       | Finds where the project uses the library (PMD).                                                        | `UsageTool`, `PmdAdapter`, `ImportScanner`, `PackagePrefixResolver` |
+| `prediction/`    | `BreakingChangePredictionAgent` (`breaking-change-prediction`)             | Asks the LLM: breaking or safe?                                                                        | `PredictionPrompts` (+ shared `LlmClient`)                          |
+| `repair/`        | `DependencyRepairAgent` (`dependency-repair`), `RepairEngine`              | Asks the LLM for code patches until the build passes.                                                  | `RepairPrompts` (+ shared `LlmClient`)                              |
+| `validation/`    | `BuildValidationAgent` (`build-validation`)                                | Runs Maven on the working copy and classifies the result.                                              | `BuildTool`, `MavenBuildAdapter`                                    |
 
 
 Shared code: `common/` (`BaseAgent`, `AppContext`, `Reply`, `LlmClient`/`HttpLlmClient`, `MavenCentral`, `ProcessRunner`,
@@ -197,10 +186,10 @@ Revapi, PMD, Maven and the LLM are tool adapters, not agents.
 All agent-to-agent traffic uses the FIPA request protocol over JADE ACL messages:
 
 1. The caller looks up the service type in the DF and sends an ACL **REQUEST**. Its content is a JSON envelope:
-   `executionId`, `requestId`, `operation`, `revision` (which workspace version the request refers to) and a `payload`.
+  `executionId`, `requestId`, `operation`, `revision` (which workspace version the request refers to) and a `payload`.
    The ACL `conversationId` and `replyWith` carry the request id, so replies are matched to requests.
 2. The receiving agent answers **AGREE** (accepted, working on it), then one final message: **INFORM** with the result,
-   **REFUSE** (it will not do this, for example the revision is stale) or **FAILURE** (it tried and failed).
+  **REFUSE** (it will not do this, for example the revision is stale) or **FAILURE** (it tried and failed).
 3. The caller waits with a timeout; transient failures are retried a bounded number of times.
 
 The messages of one `update-and-repair` run (a number is a step, an arrow is a REQUEST answered by AGREE and INFORM):
@@ -258,14 +247,16 @@ Nothing is persisted apart from the per-run reports and the files under `executi
 
 ## 8. Where the evidence comes from
 
+
+
 ### 8.1 API analysis (Revapi), `agent/apianalysis/`
 
 1. Downloads the jar and pom of the **old** and the **new** version from Maven Central into `executions/library_jars/`
-   (`<groupId>_<artifactId>_<version>.jar`). Downloads are cached and reused by later runs.
+  (`<groupId>_<artifactId>_<version>.jar`). Downloads are cached and reused by later runs.
 2. Installs both into an isolated Maven repository (`executions/revapi-m2/`) and runs `revapi:check` with the Java and JSON
-   reporter extensions on a generated POM, so the library's own dependencies resolve.
+  reporter extensions on a generated POM, so the library's own dependencies resolve.
 3. Normalises the report and keeps the **source-breaking** differences (for example `java.class.removed`,
-   `java.method.removed`), most severe first. Non-breaking ones are counted and dropped.
+  `java.method.removed`), most severe first. Non-breaking ones are counted and dropped.
 
 This follows SAFE's `run_revapi.py` and `reduce_api_diff.py`. Revapi compares the library's own classes only: it cannot see
 behaviour changes, reflection use or transitive dependency changes.
@@ -274,20 +265,20 @@ behaviour changes, reflection use or transitive dependency changes.
 
 Yes, usage is found with PMD, the same way as in SAFE's `find_usages_file_path/pmd/run_pmd.py`:
 
-1. **Which packages to search.** The groupId is often not a Java package (`io.projectreactor` publishes `reactor.core.*`), so
-   the packages are read from the classes inside the library jar. The algorithm is SAFE's `resolve_package_prefix.py`:
+1. **Which packages to search.** The groupId is often not a Java package (`io.projectreactor` publishes `reactor.core.`*), so
+  the packages are read from the classes inside the library jar. The algorithm is SAFE's `resolve_package_prefix.py`:
    classes are bucketed by the first N package segments (N = number of groupId segments); if one bucket holds at least 60%
    of the classes its common package prefix is used, otherwise every bucket contributes one. If the jar has no classes
    (for example OkHttp 5's `okhttp` artifact, which is an empty multiplatform stub) it falls back to the groupId and
    will probably find nothing.
 2. **PMD rule.** A generated one-rule ruleset with the XPath `//ImportDeclaration[@ImportedName = 'pkg' or
-   starts-with(@ImportedName, 'pkg.')]` is run with `pmd check ... -f json` over every `.java` file of the working copy.
+  starts-with(@ImportedName, 'pkg.')]`is run with`pmd check ... -f json`over every`.java` file of the working copy.
    Every file with a violation imports the library.
 3. **What is added on top of SAFE.** SAFE stops at the list of files. Here each flagged file is also read by a small
-   import scanner (`ImportScanner`) that records the import lines and the places where the imported types, constructors,
+  import scanner (`ImportScanner`) that records the import lines and the places where the imported types, constructors,
    members and static members are used (file, line, kind, symbol, resolved or "uncertain").
 4. **Context files.** The flagged files' contents (each up to `usage.maxFileChars`=60000 characters, 400000 in total) and
-   every `pom.xml` of the project are attached.
+  every `pom.xml` of the project are attached.
 
 If PMD cannot parse a file, the usage analysis is reported as incomplete and the run stops with `ANALYSIS_FAILED` instead
 of predicting from partial evidence (`usage.failOnParseErrors`). `pmd.mode=builtin` skips PMD and uses only the import
@@ -311,13 +302,15 @@ Prompts longer than `prompt.maxChars` (600000 characters) are truncated.
 
 Asked once per run by the Breaking Change Prediction agent, before any build.
 
-| Part of the prompt | Content | Where it comes from |
-| --- | --- | --- |
-| System prompt | The role, how to weigh the evidence, and the required JSON answer. Ported from SAFE's prediction prompt. | `prompts/prediction_system.txt` |
-| Dependency update | Language (java), `groupId:artifactId`, previous version, new version, update type (major, minor, patch) and scope | Your command-line options (the scope is always `compile`; the update type is worked out from the two versions) |
-| API diff | The source-breaking Revapi differences between the two versions, as JSON (code, binary/source/semantic severity, old and new element, element type, description) | API analysis, section 8.1 |
-| Usage evidence | One line per use of the library (file, line, kind, symbol, "uncertain" flag), then the unresolved items | Usage analysis, section 8.2 |
-| Project files | Full contents of every file that imports the library, plus every `pom.xml` (so transitive or build-level breaks can be spotted) | Your working copy |
+
+| Part of the prompt | Content                                                                                                                                                          | Where it comes from                                                                                            |
+| ------------------ | ---------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------- |
+| System prompt      | The role, how to weigh the evidence, and the required JSON answer. Ported from SAFE's prediction prompt.                                                         | `prompts/prediction_system.txt`                                                                                |
+| Dependency update  | Language (java), `groupId:artifactId`, previous version, new version, update type (major, minor, patch) and scope                                                | Your command-line options (the scope is always `compile`; the update type is worked out from the two versions) |
+| API diff           | The source-breaking Revapi differences between the two versions, as JSON (code, binary/source/semantic severity, old and new element, element type, description) | API analysis, section 8.1                                                                                      |
+| Usage evidence     | One line per use of the library (file, line, kind, symbol, "uncertain" flag), then the unresolved items                                                          | Usage analysis, section 8.2                                                                                    |
+| Project files      | Full contents of every file that imports the library, plus every `pom.xml` (so transitive or build-level breaks can be spotted)                                  | Your working copy                                                                                              |
+
 
 It must answer with only a JSON object: `verdict` (`breaking` or `safe`), `confidence` (0 to 1), `reasoning` and the
 `evidence` items it relied on. Anything else is rejected and asked again a bounded number of times. Nothing has been
@@ -328,23 +321,25 @@ compiled at this point, so the model reasons only from the API diff and your cod
 Asked by the Dependency Repair agent in a loop, only when the updated copy does not build. The prompt is rebuilt for
 every attempt from the **current** state of the working copy.
 
-| Part of the prompt | Content | Where it comes from |
-| --- | --- | --- |
-| System prompt | The task and the rules: edit only client source, never change the dependency version, never touch or skip tests, make minimal edits, use exact-match edits or whole-file content; or ask for more context | `prompts/repair_system.txt` |
-| Dependency update | Coordinates, old and new version, update type, and the earlier prediction with its confidence | Your options; the prediction agent |
-| API differences | The same source-breaking Revapi differences (at most 300) | API analysis |
-| Usage evidence | Up to 400 usage lines, labelled with the revision they were collected at and whether that revision is still current | Usage analysis |
-| Additional context | Results of any focused usage analysis the model asked for earlier in this attempt | Usage Analysis agent, through the Orchestrator |
-| Build diagnostics | The latest build result of the current revision: compile errors (file, line, column, message), test failures, or a log excerpt when neither could be parsed | Build Validation agent (parsed Maven output) |
-| Earlier attempts | One line per previous attempt and why it failed (patch rejected, build still failing, no usable answer) | The Repair agent's own history |
-| Current file contents | Up to 25 files: files named in compile errors (at most 10), the files that use the library (at most 10), and any file the model asked for | The Orchestrator's working copy, at the current revision |
+
+| Part of the prompt    | Content                                                                                                                                                                                                   | Where it comes from                                      |
+| --------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------- |
+| System prompt         | The task and the rules: edit only client source, never change the dependency version, never touch or skip tests, make minimal edits, use exact-match edits or whole-file content; or ask for more context | `prompts/repair_system.txt`                              |
+| Dependency update     | Coordinates, old and new version, update type, and the earlier prediction with its confidence                                                                                                             | Your options; the prediction agent                       |
+| API differences       | The same source-breaking Revapi differences (at most 300)                                                                                                                                                 | API analysis                                             |
+| Usage evidence        | Up to 400 usage lines, labelled with the revision they were collected at and whether that revision is still current                                                                                       | Usage analysis                                           |
+| Additional context    | Results of any focused usage analysis the model asked for earlier in this attempt                                                                                                                         | Usage Analysis agent, through the Orchestrator           |
+| Build diagnostics     | The latest build result of the current revision: compile errors (file, line, column, message), test failures, or a log excerpt when neither could be parsed                                               | Build Validation agent (parsed Maven output)             |
+| Earlier attempts      | One line per previous attempt and why it failed (patch rejected, build still failing, no usable answer)                                                                                                   | The Repair agent's own history                           |
+| Current file contents | Up to 25 files: files named in compile errors (at most 10), the files that use the library (at most 10), and any file the model asked for                                                                 | The Orchestrator's working copy, at the current revision |
+
 
 The model answers with one JSON object, either:
 
 - a **patch**: per file a list of exact `find` / `replace` edits (the `find` text must occur exactly once) or the complete
-  new file content; or
+new file content; or
 - a **request for more context**: files to read and/or a focused usage analysis for given files or symbols. This does not
-  use up an attempt; at most `context.maxRounds` (3) such rounds are allowed per attempt.
+use up an attempt; at most `context.maxRounds` (3) such rounds are allowed per attempt.
 
 A patch is not applied blindly. The Orchestrator rejects it if it targets a stale revision, edits tests, `.git` or `target`,
 changes the dependency version or adds test-skipping flags; a rejected patch counts as a failed attempt and its reason goes
@@ -364,10 +359,11 @@ prediction that is repaired, and the report file.
 ## 11. Known limits
 
 - Confirmed on a real machine: the build with the Maven Central JADE, agent start-up, jar download, Revapi, PMD, OpenRouter
-prediction, and a full repair on the `demo/breaking-reactor-gke` demo (`ACCEPTED_REPAIRED` after one attempt).
+prediction, and a full repair on the `sample-project/breaking-reactor-gke` demo (`ACCEPTED_REPAIRED` after one attempt).
 - The prediction confidence is model-reported and uncalibrated. A small model such as `gpt-4.1-nano` over-predicts
 "breaking"; set `llm.model` to a stronger model for better predictions and repairs.
 - Libraries whose main jar has no classes (Kotlin multiplatform artifacts such as OkHttp 5's `okhttp`) cannot be analysed,
 and fixing such an update needs a dependency change, which the repair agent is not allowed to make.
 - Builds skip tests by default, so a repair is accepted when the project builds, not when its tests pass.
 - Only Maven projects are supported.
+
