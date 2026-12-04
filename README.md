@@ -66,9 +66,41 @@ Then read the JSON on the console, the report in `report/`, and (if accepted) th
 | JDK 17 or newer      | `java -version`. The `safe-elf4j-guava` demo compiles with Java 21, so use JDK 21 for the demos.                                                                                         |
 | Maven 3.8+           | `mvn -v`. Also used by the system itself to build and test the client project.                                                                                                           |
 | Internet access      | Maven Central for dependencies, jars and Revapi plugins, and your LLM provider. `jade.tilab.com` is **not** needed: JADE comes from Maven Central (`de.enflexit.jade:de.enflexit.jade`). |
-| PMD 7 on your `PATH` | `pmd --version`. Without PMD, set `pmd.mode=builtin` in `src/main/resources/application.properties` to use the built-in import scanner instead.                                          |
+| PMD 7 on your `PATH` | `pmd --version`. Needs installing yourself (see below). Without it, set `pmd.mode=builtin` in `src/main/resources/application.properties` to use the built-in import scanner instead.    |
 | An LLM API key       | OpenRouter by default (see section 2).                                                                                                                                                   |
 
+### Installing PMD
+
+Only PMD needs a manual install; **Revapi does not** (see below). `pmd.mode=auto` (the default) uses PMD when it finds
+it on `PATH`, falling back to the built-in import scanner otherwise, so installing PMD is optional but gives the more
+accurate, SAFE-equivalent usage analysis described in section 8.2.
+
+Install **PMD 7** (not 6 — the CLI syntax this project calls, `pmd check --file-list ...`, is PMD 7's):
+
+```
+# macOS (Homebrew)
+brew install pmd
+
+# Linux / Windows: download the "pmd-dist-<version>-bin.zip" from the latest release,
+# unzip it, and add its bin/ folder to your PATH
+# https://github.com/pmd/pmd/releases/latest
+```
+
+Verify with:
+
+```
+pmd --version
+```
+
+If `pmd.bin` isn't `pmd` on your `PATH` (for example a versioned binary name, or a path you'd rather not add to `PATH`),
+point `pmd.bin` at it directly in `application.properties` or a `--config` file.
+
+### Installing Revapi
+
+Nothing to install. Revapi runs as a Maven plugin (`org.revapi:revapi-maven-plugin`) that `mvn` downloads from Maven
+Central the first time it's needed, the same way as any other Maven plugin — covered by the "Internet access" row
+above. The versions used (`revapi.plugin.version`, `revapi.java.version`, `revapi.reporterJson.version` in
+`application.properties`) can be overridden with `--config` if you need a different one.
 
 
 
