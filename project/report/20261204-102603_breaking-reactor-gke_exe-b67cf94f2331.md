@@ -6,9 +6,9 @@
 | Dependency | `io.projectreactor:reactor-core` |
 | Update | `3.4.3` -> `3.7.9` |
 | Mode | PREDICTION_ONLY |
-| Execution id | exe-3afe1571aa51 |
-| Started | 2026-12-03 10:38:44 MST |
-| Duration | 42 s |
+| Execution id | exe-b67cf94f2331 |
+| Started | 2026-12-04 10:26:03 MST |
+| Duration | 32 s |
 | **Outcome** | **PREDICTION_COMPLETE** |
 
 prediction: breaking (confidence 0.9); the dependency was not changed
@@ -17,7 +17,7 @@ prediction: breaking (confidence 0.9); the dependency was not changed
 
 - Classification: **breaking** (model-reported confidence 0.9, uncalibrated)
 - Model: openrouter:openai/gpt-4.1-nano
-- Explanation: The project directly uses the 'reactor-core' library and references several of its classes and methods, including 'Flux' and 'Schedulers'. The API diff indicates multiple breaking changes, such as removal of key methods and classes, which are used in the code. Therefore, upgrading from 3.4.3 to 3.7.9 is likely to break the build or runtime due to these incompatible API changes.
+- Explanation: The project directly uses the Flux and Schedulers classes from reactor-core, and the API diff indicates that several methods and classes used are removed in the new version, which will break existing code. The usage evidence confirms reliance on these APIs, and the removal of key methods like Flux.deferWithContext and Flux.subscriberContext is likely to cause compilation errors. Although some API changes are non-breaking, the removal of these core methods and classes constitutes a breaking change for this project.
 - Evidence:
   - java.method.removed
   - java.class.removed
@@ -69,6 +69,6 @@ Status COMPLETE (tool: pmd); 4 reference(s) in 1 file(s).
 - Repair: not run
 - Final build of the updated/repaired copy: not run
 - Accepted copy (relative): none
-- Logs and patches: `executions/exe-3afe1571aa51/`
+- Logs and patches: `executions/exe-b67cf94f2331/`
 
 The original project folder is never modified by the run.
